@@ -10,21 +10,34 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.CommandEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.ObfuscationReflectionHelper;
+
+import java.lang.reflect.Method;
 
 @Mod("commandswitch")
 public class CommandSwitchMod {
 
     public static final GameRules.RuleKey<GameRules.BooleanValue> COMMAND_SELECTOR =
-            GameRules.register("CommandSelector", GameRules.Category.MISC, GameRules.BooleanValue.create(true));
+            registerBooleanRule("CommandSelector", GameRules.Category.MISC, true);
 
     public static final GameRules.RuleKey<GameRules.BooleanValue> ALLOW_PLAYER_COMMANDS =
-            GameRules.register("AllowPlayerCommands", GameRules.Category.PLAYER, GameRules.BooleanValue.create(true));
+            registerBooleanRule("AllowPlayerCommands", GameRules.Category.PLAYER, true);
 
     public static final GameRules.RuleKey<GameRules.BooleanValue> ALLOW_CREATIVE_COMMANDS =
-            GameRules.register("AllowCreativeCommands", GameRules.Category.PLAYER, GameRules.BooleanValue.create(true));
+            registerBooleanRule("AllowCreativeCommands", GameRules.Category.PLAYER, true);
 
     public static final GameRules.RuleKey<GameRules.BooleanValue> COMMAND_LOG =
-            GameRules.register("CommandLog", GameRules.Category.CHAT, GameRules.BooleanValue.create(false));
+            registerBooleanRule("CommandLog", GameRules.Category.CHAT, false);
+
+    private static GameRules.RuleKey<GameRules.BooleanValue> registerBooleanRule(String name, GameRules.Category category, boolean defaultValue) {
+        try {
+            Method createMethod = ObfuscationReflectionHelper.findMethod(GameRules.BooleanValue.class, "func_223568_b", boolean.class);
+            GameRules.RuleType<GameRules.BooleanValue> ruleType = (GameRules.RuleType<GameRules.BooleanValue>) createMethod.invoke(null, defaultValue);
+            return GameRules.register(name, category, ruleType);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to register gamerule: " + name, e);
+        }
+    }
 
     public CommandSwitchMod() {
         MinecraftForge.EVENT_BUS.register(this);
@@ -60,7 +73,7 @@ public class CommandSwitchMod {
             if (!player.hasPermissions(2)) {
                 if (!rules.getBoolean(ALLOW_PLAYER_COMMANDS)) {
                     event.setCanceled(true);
-                    player.sendMessage(new StringTextComponent(TextFormatting.RED + "Команды игроков отключены правилом AllowPlayerCommands."), player.getUUID());
+                    player.sendMessage(new StringTextComponent(TextFormatting.RED + "Команды игроков отключены правилом AllowPlayerCommands!"), player.getUUID());
                     if (rules.getBoolean(COMMAND_LOG)) {
                         notifyOps(server, "[CommandSwitch] " + player.getName().getString() + " пытался ввести /" + baseCmd);
                     }
@@ -69,7 +82,7 @@ public class CommandSwitchMod {
                 if (!rules.getBoolean(ALLOW_CREATIVE_COMMANDS) &&
                         (baseCmd.equals("gamemode") || baseCmd.equals("give") || baseCmd.equals("effect"))) {
                     event.setCanceled(true);
-                    player.sendMessage(new StringTextComponent(TextFormatting.RED + "Эта команда отключена правилом AllowCreativeCommands."), player.getUUID());
+                    player.sendMessage(new StringTextComponent(TextFormatting.RED + "Эта команда отключена правилом AllowCreativeCommands!"), player.getUUID());
                     if (rules.getBoolean(COMMAND_LOG)) {
                         notifyOps(server, "[CommandSwitch] " + player.getName().getString() + " пытался ввести /" + baseCmd);
                     }
@@ -77,7 +90,8 @@ public class CommandSwitchMod {
             }
         }
     }
-  private void notifyOps(MinecraftServer server, String message) {
+
+    private void notifyOps(MinecraftServer server, String message) {
         StringTextComponent text = new StringTextComponent(TextFormatting.GRAY + message);
         for (ServerPlayerEntity p : server.getPlayerList().getPlayers()) {
             if (p.hasPermissions(2)) {
